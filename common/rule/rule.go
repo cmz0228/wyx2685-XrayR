@@ -10,7 +10,7 @@ import (
 
 	mapset "github.com/deckarep/golang-set"
 	log "github.com/sirupsen/logrus"
-	"github.com/wyx2685/XrayR/api"
+	"github.com/musahbb/XrayR/api"
 )
 
 type Manager struct {
