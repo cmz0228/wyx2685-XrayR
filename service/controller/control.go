@@ -133,29 +133,43 @@ func (c *Controller) resetTraffic(upCounterList *[]stats.Counter, downCounterLis
 }
 
 func (c *Controller) AddInboundLimiter(tag string, nodeSpeedLimit uint64, userList *[]api.UserInfo, globalDeviceLimitConfig *limiter.GlobalDeviceLimitConfig) error {
-	err := c.dispatcher.Limiter.AddInboundLimiter(tag, nodeSpeedLimit, userList, globalDeviceLimitConfig)
-	return err
+	if c.dispatcher == nil || c.dispatcher.Limiter() == nil {
+		return fmt.Errorf("dispatcher Limiter not available")
+	}
+	return c.dispatcher.Limiter().AddInboundLimiter(tag, nodeSpeedLimit, userList, globalDeviceLimitConfig)
 }
 
 func (c *Controller) UpdateInboundLimiter(tag string, updatedUserList *[]api.UserInfo) error {
-	err := c.dispatcher.Limiter.UpdateInboundLimiter(tag, updatedUserList)
-	return err
+	if c.dispatcher == nil || c.dispatcher.Limiter() == nil {
+		return fmt.Errorf("dispatcher Limiter not available")
+	}
+	return c.dispatcher.Limiter().UpdateInboundLimiter(tag, updatedUserList)
 }
 
 func (c *Controller) DeleteInboundLimiter(tag string) error {
-	err := c.dispatcher.Limiter.DeleteInboundLimiter(tag)
-	return err
+	if c.dispatcher == nil || c.dispatcher.Limiter() == nil {
+		return fmt.Errorf("dispatcher Limiter not available")
+	}
+	return c.dispatcher.Limiter().DeleteInboundLimiter(tag)
 }
 
 func (c *Controller) GetOnlineDevice(tag string) (*[]api.OnlineUser, error) {
-	return c.dispatcher.Limiter.GetOnlineDevice(tag)
+	if c.dispatcher == nil || c.dispatcher.Limiter() == nil {
+		return nil, fmt.Errorf("dispatcher Limiter not available")
+	}
+	return c.dispatcher.Limiter().GetOnlineDevice(tag)
 }
 
 func (c *Controller) UpdateRule(tag string, newRuleList []api.DetectRule) error {
-	err := c.dispatcher.RuleManager.UpdateRule(tag, newRuleList)
-	return err
+	if c.dispatcher == nil || c.dispatcher.RuleManager() == nil {
+		return fmt.Errorf("dispatcher RuleManager not available")
+	}
+	return c.dispatcher.RuleManager().UpdateRule(tag, newRuleList)
 }
 
 func (c *Controller) GetDetectResult(tag string) (*[]api.DetectResult, error) {
-	return c.dispatcher.RuleManager.GetDetectResult(tag)
+	if c.dispatcher == nil || c.dispatcher.RuleManager() == nil {
+		return nil, fmt.Errorf("dispatcher RuleManager not available")
+	}
+	return c.dispatcher.RuleManager().GetDetectResult(tag)
 }

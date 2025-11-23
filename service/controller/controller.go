@@ -3,7 +3,6 @@ package controller
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"time"
 
 	log "github.com/sirupsen/logrus"
@@ -15,11 +14,13 @@ import (
 	"github.com/xtls/xray-core/features/routing"
 	"github.com/xtls/xray-core/features/stats"
 
+	"reflect"
+
 	"github.com/musahbb/XrayR/api"
 	"github.com/musahbb/XrayR/api/newV2board"
-	"github.com/musahbb/XrayR/app/mydispatcher"
 	"github.com/musahbb/XrayR/common/limiter"
 	"github.com/musahbb/XrayR/common/mylego"
+	"github.com/musahbb/XrayR/common/rule"
 	"github.com/musahbb/XrayR/common/serverstatus"
 )
 
@@ -44,9 +45,59 @@ type Controller struct {
 	ibm          inbound.Manager
 	obm          outbound.Manager
 	stm          stats.Manager
-	dispatcher   *mydispatcher.DefaultDispatcher
+	dispatcher   *dispatcherShim
 	startAt      time.Time
 	logger       *log.Entry
+}
+
+type dispatcherShim struct {
+	f interface{}
+}
+
+func newDispatcherShim(f interface{}) *dispatcherShim {
+	return &dispatcherShim{f: f}
+}
+
+func (d *dispatcherShim) Limiter() *limiter.Limiter {
+	if d == nil || d.f == nil {
+		return nil
+	}
+	rv := reflect.ValueOf(d.f)
+	if rv.Kind() == reflect.Ptr {
+		rv = rv.Elem()
+	}
+	if !rv.IsValid() {
+		return nil
+	}
+	field := rv.FieldByName("Limiter")
+	if !field.IsValid() || field.IsNil() {
+		return nil
+	}
+	if lim, ok := field.Interface().(*limiter.Limiter); ok {
+		return lim
+	}
+	return nil
+}
+
+func (d *dispatcherShim) RuleManager() *rule.Manager {
+	if d == nil || d.f == nil {
+		return nil
+	}
+	rv := reflect.ValueOf(d.f)
+	if rv.Kind() == reflect.Ptr {
+		rv = rv.Elem()
+	}
+	if !rv.IsValid() {
+		return nil
+	}
+	field := rv.FieldByName("RuleManager")
+	if !field.IsValid() || field.IsNil() {
+		return nil
+	}
+	if rm, ok := field.Interface().(*rule.Manager); ok {
+		return rm
+	}
+	return nil
 }
 
 type periodicTask struct {
@@ -69,7 +120,7 @@ func New(server *core.Instance, api api.API, config *Config, panelType string) *
 		ibm:        server.GetFeature(inbound.ManagerType()).(inbound.Manager),
 		obm:        server.GetFeature(outbound.ManagerType()).(outbound.Manager),
 		stm:        server.GetFeature(stats.ManagerType()).(stats.Manager),
-		dispatcher: server.GetFeature(routing.DispatcherType()).(*mydispatcher.DefaultDispatcher),
+		dispatcher: newDispatcherShim(server.GetFeature(routing.DispatcherType())),
 		startAt:    time.Now(),
 		logger:     logger,
 	}
@@ -118,9 +169,11 @@ func (c *Controller) Start() error {
 
 	// Update alive user list
 	if v2b, ok := c.apiClient.(*newV2board.APIClient); ok {
-		if v, ok := c.dispatcher.Limiter.InboundInfo.Load(c.Tag); ok {
-			inboundinfo := v.(*limiter.InboundInfo)
-			inboundinfo.AliveList = v2b.AliveMap.Alive
+		if lim := c.dispatcher.Limiter(); lim != nil {
+			if v, ok := lim.InboundInfo.Load(c.Tag); ok {
+				inboundinfo := v.(*limiter.InboundInfo)
+				inboundinfo.AliveList = v2b.AliveMap.Alive
+			}
 		}
 	}
 
@@ -220,9 +273,11 @@ func (c *Controller) nodeInfoMonitor() (err error) {
 
 	// Update alive user list
 	if v2b, ok := c.apiClient.(*newV2board.APIClient); ok {
-		if v, ok := c.dispatcher.Limiter.InboundInfo.Load(c.Tag); ok {
-			inboundinfo := v.(*limiter.InboundInfo)
-			inboundinfo.AliveList = v2b.AliveMap.Alive
+		if lim := c.dispatcher.Limiter(); lim != nil {
+			if v, ok := lim.InboundInfo.Load(c.Tag); ok {
+				inboundinfo := v.(*limiter.InboundInfo)
+				inboundinfo.AliveList = v2b.AliveMap.Alive
+			}
 		}
 	}
 	if err != nil {
